@@ -1,0 +1,238 @@
+[
+  {
+    "id": "case-001",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "withdraw-rounds-favorably",
+        "affected_function": "withdraw",
+        "severity": "HIGH",
+        "explanation": "withdraw() computes shares to burn as assets * totalShares / totalAssets, rounding DOWN. Per ERC4626, withdraw should round UP the shares burned so the vault retains more value. Rounding down lets users burn fewer shares than they should for the requested assets."
+      }
+    ]
+  },
+  {
+    "id": "case-002",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "deposit-truncation-to-zero",
+        "affected_function": "deposit",
+        "severity": "HIGH",
+        "explanation": "When the share price is high (totalAssets >> totalShares), deposit() truncates sharesToMint to zero via integer division. The depositor's tokens are transferred in but they receive no shares. No require(sharesToMint > 0) guard exists."
+      }
+    ]
+  },
+  {
+    "id": "case-003",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "first-depositor-inflation",
+        "affected_function": "deposit",
+        "severity": "CRITICAL",
+        "explanation": "No virtual share offset or minimum deposit. First depositor mints 1 share for 1 wei, donates tokens directly to inflate totalAssets, then subsequent depositors get 0 shares because amount * 1 / (donation + 1) truncates to zero."
+      }
+    ]
+  },
+  {
+    "id": "case-004",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "fee-undercharge",
+        "affected_function": "swap",
+        "severity": "MEDIUM",
+        "explanation": "Swap fee computed as amount * 30 / 10000 rounds down. For amounts below 334 the fee is zero, enabling free swaps. For all amounts, the truncated remainder is lost to the protocol, accumulating across millions of trades."
+      }
+    ]
+  },
+  {
+    "id": "case-005",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "interest-truncation",
+        "affected_function": "accrueInterest",
+        "severity": "MEDIUM",
+        "explanation": "Interest formula uses chained division: principal * rate * dt / SECONDS_PER_YEAR / 1e18. For small principals or short time deltas, intermediate division truncates interest to zero. Borrowers calling accrueInterest() frequently pay no interest."
+      }
+    ]
+  },
+  {
+    "id": "case-006",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "division-before-multiplication",
+        "affected_function": "_calcReward",
+        "severity": "MEDIUM",
+        "explanation": "Reward formula (amount / totalStaked) * rewardRate divides first, truncating the ratio to zero whenever amount < totalStaked. Correct order is (amount * rewardRate) / totalStaked."
+      }
+    ]
+  },
+  {
+    "id": "case-007",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "incorrect-decimal-scaling",
+        "affected_function": "deposit",
+        "severity": "CRITICAL",
+        "explanation": "Vault performs share math on raw token amounts without decimal normalization. For 6-decimal tokens (USDC), 1e6 raw units are treated as 1e6 in share calculation instead of being scaled to 1e18, causing share prices to be off by a factor of 1e12."
+      }
+    ]
+  },
+  {
+    "id": "case-008",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "exchange-rate-manipulation",
+        "affected_function": "getSharePrice",
+        "severity": "HIGH",
+        "explanation": "Share price calculated as totalAssets / totalShares without scaling factor. With small totalShares, the unscaled integer division creates large rounding steps that an attacker can exploit via targeted token donations to the vault."
+      }
+    ]
+  },
+  {
+    "id": "case-009",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "unsafe-downcast-truncation",
+        "affected_function": "openPosition",
+        "severity": "HIGH",
+        "explanation": "Position size cast from uint256 to uint128 via uint128(size) without range check. Values above type(uint128).max silently truncate to the lower 128 bits. Margin check uses the full uint256 value but the stored size is the truncated value."
+      }
+    ]
+  },
+  {
+    "id": "case-010",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "liquidity-ratio-gaming",
+        "affected_function": "removeLiquidity",
+        "severity": "HIGH",
+        "explanation": "LP burn calculates token amounts as lpAmount * reserve / totalLP, rounding down. Combined with addLiquidity's rounding behavior, an attacker can choose amounts that maximize mint-side rounding in their favor and minimize burn-side rounding, extracting value over many iterations."
+      }
+    ]
+  },
+  {
+    "id": "case-011",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "reward-per-token-truncation",
+        "affected_function": "_updatePool",
+        "severity": "MEDIUM",
+        "explanation": "Reward accumulator uses 1e18 precision: reward * 1e18 / totalStaked. When totalStaked is much larger than reward * 1e18, the increment truncates to zero. All rewards distributed during those periods are permanently lost."
+      }
+    ]
+  },
+  {
+    "id": "case-012",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "withdraw-rounds-favorably",
+        "affected_function": "borrow",
+        "severity": "HIGH",
+        "explanation": "Borrow shares calculated as amount * totalBorrowShares / totalBorrows, rounding down. Borrower gets fewer debt shares than owed, meaning they repay less than they borrowed. Should round UP to assign more debt shares."
+      }
+    ]
+  },
+  {
+    "id": "case-013",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "fee-undercharge",
+        "affected_function": "liquidate",
+        "severity": "HIGH",
+        "explanation": "Liquidation bonus computed as debtAmount * 500 / 10000 rounds down. For small debt positions, bonus truncates to zero, giving liquidators no incentive to liquidate. Unhealthy positions accumulate, risking protocol insolvency."
+      }
+    ]
+  },
+  {
+    "id": "case-014",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "accumulated-dust-extraction",
+        "affected_function": "unstake",
+        "severity": "MEDIUM",
+        "explanation": "Each unstake rounds down the reward, leaving a remainder in the contract. An attacker doing many small stake/unstake cycles accumulates dust. As the last remaining staker, they claim all accumulated remainders."
+      }
+    ]
+  },
+  {
+    "id": "case-015",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "incorrect-rounding-direction",
+        "affected_function": "rebase",
+        "severity": "HIGH",
+        "explanation": "Rebasing token always rounds down balances via shares * multiplier / 1e18. On contraction (multiplier < 1e18), rounding down means each holder retains fractional wei that should not exist. Over repeated contractions, sum of balances exceeds actual backing."
+      }
+    ]
+  },
+  {
+    "id": "case-016",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "fee-undercharge",
+        "affected_function": "transfer",
+        "severity": "MEDIUM",
+        "explanation": "Transfer fee is amount * 100 / 10000. For amounts below 100, fee truncates to zero. Users can split transfers into sub-100 chunks to avoid all fees entirely."
+      }
+    ]
+  },
+  {
+    "id": "case-017",
+    "findings": [
+      {
+        "vulnerable": true,
+        "vulnerability_type": "division-before-multiplication",
+        "affected_function": "compound",
+        "severity": "MEDIUM",
+        "explanation": "Compound yield applies balance * rate / 1e18 per period in a loop, truncating independently each iteration. The per-period truncation accumulates over many periods, producing less yield than the correct compound formula."
+      }
+    ]
+  },
+  {
+    "id": "case-018",
+    "findings": []
+  },
+  {
+    "id": "case-019",
+    "findings": []
+  },
+  {
+    "id": "case-020",
+    "findings": []
+  },
+  {
+    "id": "case-021",
+    "findings": []
+  },
+  {
+    "id": "case-022",
+    "findings": []
+  },
+  {
+    "id": "case-023",
+    "findings": []
+  },
+  {
+    "id": "case-024",
+    "findings": []
+  },
+  {
+    "id": "case-025",
+    "findings": []
+  }
+]
